@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account and contact details accessible only by the owner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User full display name." },
+        "email": { "type": "string", "description": "Private email address (owner only)." },
+        "phone": { "type": "string", "description": "Private contact phone number (owner only)." },
+        "address": { "type": "string", "description": "Saved home service address (owner only)." },
+        "city": { "type": "string", "description": "User city or neighborhood." },
+        "photoUrl": { "type": "string", "description": "Profile photo URL from Google account." },
+        "role": { "type": "string", "enum": ["customer", "provider", "both"], "description": "Account usage mode." },
+        "latitude": { "type": "number", "description": "Optional last saved latitude." },
+        "longitude": { "type": "number", "description": "Optional last saved longitude." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "ServiceProvider": {
+      "title": "ServiceProvider",
+      "description": "Publicly searchable service provider directory profile created by a tradesperson (document ID equals owner UID). Excludes private PII such as email or home address.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "businessName": { "type": "string", "description": "Trade or business display name." },
+        "ownerName": { "type": "string", "description": "Tradesperson name." },
+        "trade": {
+          "type": "string",
+          "enum": ["carpenter", "plumber", "electrician", "painter", "ac_repair", "appliance", "cleaning", "handyman"],
+          "description": "Primary household service category."
+        },
+        "trades": {
+          "type": "array",
+          "description": "List of all household service categories offered (1 to 8)."
+        },
+        "bio": { "type": "string", "description": "Short summary of skills and workmanship." },
+        "hourlyRate": { "type": "number", "description": "Deprecated optional field; pricing depends on nature of work and time." },
+        "experienceYears": { "type": "integer", "description": "Years of trade experience." },
+        "city": { "type": "string", "description": "Primary service city." },
+        "serviceArea": { "type": "string", "description": "Neighborhoods or coverage radius description." },
+        "latitude": { "type": "number", "description": "Optional approximate service area latitude." },
+        "longitude": { "type": "number", "description": "Optional approximate service area longitude." },
+        "available": { "type": "boolean", "description": "Whether currently accepting new job requests." },
+        "skills": { "type": "array", "description": "Up to 10 specialty skill tags." },
+        "responseTime": { "type": "string", "description": "Typical response time text." },
+        "businessPhone": { "type": "string", "description": "Optional business/WhatsApp phone number for job request SMS and WhatsApp notifications." },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL." },
+        "completedJobs": { "type": "integer", "description": "Total completed jobs count." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "businessName", "ownerName", "trade", "bio", "experienceYears", "city", "serviceArea", "available", "skills", "responseTime", "completedJobs", "createdAt", "updatedAt"]
+    },
+    "PortfolioItem": {
+      "title": "PortfolioItem",
+      "description": "Completed previous job showcase entry with compressed photos uploaded by a service provider.",
+      "type": "object",
+      "properties": {
+        "providerId": { "type": "string", "description": "UID of the owning service provider." },
+        "title": { "type": "string", "description": "Short title of the completed job." },
+        "trade": {
+          "type": "string",
+          "enum": ["carpenter", "plumber", "electrician", "painter", "ac_repair", "appliance", "cleaning", "handyman"],
+          "description": "Service category of the completed job."
+        },
+        "description": { "type": "string", "description": "Details of the work performed." },
+        "completedDate": { "type": "string", "description": "When the job was finished (e.g. Dec 2026)." },
+        "duration": { "type": "string", "description": "Approximate time taken (e.g. 3 hours, 2 days)." },
+        "location": { "type": "string", "description": "General area or neighborhood." },
+        "photoData": { "type": "array", "description": "Up to 3 compressed JPEG base64 data URIs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["providerId", "title", "trade", "photoData", "createdAt", "updatedAt"]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Service catalog item offered by a provider with optional photo, duration, and work/time pricing note.",
+      "type": "object",
+      "properties": {
+        "providerId": { "type": "string", "description": "UID of the owning service provider." },
+        "name": { "type": "string", "description": "Service catalog item name." },
+        "trade": {
+          "type": "string",
+          "enum": ["carpenter", "plumber", "electrician", "painter", "ac_repair", "appliance", "cleaning", "handyman"],
+          "description": "Service category."
+        },
+        "description": { "type": "string", "description": "Scope and details of what is included." },
+        "estimatedDuration": { "type": "string", "description": "Typical time needed (e.g. 1–2 hours)." },
+        "priceNote": { "type": "string", "description": "Pricing guidance (depends on work and time)." },
+        "photoData": { "type": "string", "description": "Optional compressed JPEG base64 data URI." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["providerId", "name", "trade", "createdAt", "updatedAt"]
+    },
+    "JobRequest": {
+      "title": "JobRequest",
+      "description": "Service job request sent by a customer to a specific service provider. Visible strictly to the two participants.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "description": "UID of the customer requesting service." },
+        "customerName": { "type": "string", "description": "Display name of the customer." },
+        "customerPhone": { "type": "string", "description": "Optional contact phone shared by customer with the chosen provider." },
+        "providerId": { "type": "string", "description": "UID of the target service provider." },
+        "providerName": { "type": "string", "description": "Business name of the target provider." },
+        "providerTrade": {
+          "type": "string",
+          "enum": ["carpenter", "plumber", "electrician", "painter", "ac_repair", "appliance", "cleaning", "handyman"],
+          "description": "Trade category of the requested job."
+        },
+        "title": { "type": "string", "description": "Short job summary." },
+        "description": { "type": "string", "description": "Detailed scope of work." },
+        "address": { "type": "string", "description": "Service location address shared with the chosen provider." },
+        "preferredDate": { "type": "string", "description": "Preferred service date." },
+        "preferredTime": { "type": "string", "description": "Preferred arrival window." },
+        "estimatedBudget": { "type": "number", "description": "Customer estimated budget (0 if open)." },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined", "completed", "cancelled"],
+          "description": "Job lifecycle status."
+        },
+        "providerNote": { "type": "string", "description": "Optional response note, ETA, or phone shared by provider." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["customerId", "customerName", "providerId", "providerName", "providerTrade", "title", "description", "address", "preferredDate", "preferredTime", "estimatedBudget", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private per-user profile and saved contact information."
+    },
+    "/providers/{providerId}": {
+      "schema": { "$ref": "ServiceProvider" },
+      "description": "Public directory of household service providers searchable by signed-in users."
+    },
+    "/providers/{providerId}/portfolio/{itemId}": {
+      "schema": { "$ref": "PortfolioItem" },
+      "description": "Previous completed jobs and compressed photos for a service provider."
+    },
+    "/providers/{providerId}/catalog/{itemId}": {
+      "schema": { "$ref": "CatalogItem" },
+      "description": "Catalog of offered services with photos, scope, and estimated duration."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "JobRequest" },
+      "description": "Job requests between customers and service providers."
+    }
+  }
+}

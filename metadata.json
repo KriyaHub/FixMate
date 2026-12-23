@@ -1,0 +1,6 @@
+{
+  "name": "FixMate",
+  "description": "Connect with nearby carpenters, plumbers, electricians, and household service professionals. Search available pros, send job requests, and manage service provider profiles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

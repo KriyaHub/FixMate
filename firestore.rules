@@ -1,0 +1,397 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTrade(trade) {
+      return trade in [
+        'carpenter',
+        'plumber',
+        'electrician',
+        'painter',
+        'ac_repair',
+        'appliance',
+        'cleaning',
+        'handyman'
+      ];
+    }
+
+    function isValidRole(role) {
+      return role in ['customer', 'provider', 'both'];
+    }
+
+    function isValidJobStatus(status) {
+      return status in ['pending', 'accepted', 'declined', 'completed', 'cancelled'];
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidCoordinate(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.role is string && isValidRole(data.role) &&
+             isValidOptionalString(data, 'email', 120) &&
+             isValidOptionalString(data, 'phone', 30) &&
+             isValidOptionalString(data, 'address', 200) &&
+             isValidOptionalString(data, 'city', 80) &&
+             isValidOptionalString(data, 'photoUrl', 2000) &&
+             isValidCoordinate(data, 'latitude', -90, 90) &&
+             isValidCoordinate(data, 'longitude', -180, 180) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProvider(data, providerId) {
+      return data.userId is string && data.userId == providerId &&
+             data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 80 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.trade is string && isValidTrade(data.trade) &&
+             (!('trades' in data) || (data.trades is list && data.trades.size() >= 1 && data.trades.size() <= 8 && isValidTrade(data.trades[0]))) &&
+             data.bio is string && data.bio.size() >= 10 && data.bio.size() <= 400 &&
+             (!('hourlyRate' in data) || (data.hourlyRate is number && data.hourlyRate >= 0 && data.hourlyRate <= 10000)) &&
+             data.experienceYears is int && data.experienceYears >= 0 && data.experienceYears <= 60 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+             data.serviceArea is string && data.serviceArea.size() >= 2 && data.serviceArea.size() <= 120 &&
+             isValidCoordinate(data, 'latitude', -90, 90) &&
+             isValidCoordinate(data, 'longitude', -180, 180) &&
+             data.available is bool &&
+             data.skills is list && data.skills.size() <= 10 &&
+               (data.skills.size() == 0 || (data.skills[0] is string && data.skills[0].size() <= 40)) &&
+             data.responseTime is string && data.responseTime.size() >= 2 && data.responseTime.size() <= 40 &&
+             isValidOptionalString(data, 'businessPhone', 30) &&
+             isValidOptionalString(data, 'photoUrl', 2000) &&
+             data.completedJobs is int && data.completedJobs >= 0 && data.completedJobs <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPhotoData(raw) {
+      return raw is string && raw.size() <= 340000;
+    }
+
+    function isValidPhotoDataList(list) {
+      return list is list &&
+             list.size() <= 3 &&
+             (list.size() < 1 || isValidPhotoData(list[0])) &&
+             (list.size() < 2 || isValidPhotoData(list[1])) &&
+             (list.size() < 3 || isValidPhotoData(list[2]));
+    }
+
+    function isValidPortfolioItem(data, providerId) {
+      return data.providerId is string && data.providerId == providerId &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.trade is string && isValidTrade(data.trade) &&
+             isValidOptionalString(data, 'description', 500) &&
+             isValidOptionalString(data, 'completedDate', 40) &&
+             isValidOptionalString(data, 'duration', 40) &&
+             isValidOptionalString(data, 'location', 80) &&
+             isValidPhotoDataList(data.photoData) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCatalogItem(data, providerId) {
+      return data.providerId is string && data.providerId == providerId &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.trade is string && isValidTrade(data.trade) &&
+             isValidOptionalString(data, 'description', 400) &&
+             isValidOptionalString(data, 'estimatedDuration', 40) &&
+             isValidOptionalString(data, 'priceNote', 80) &&
+             (!('photoData' in data) || isValidPhotoData(data.photoData)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidJob(data) {
+      return data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             isValidOptionalString(data, 'customerPhone', 30) &&
+             data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 128 &&
+             data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 80 &&
+             data.providerTrade is string && isValidTrade(data.providerTrade) &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() >= 10 && data.description.size() <= 600 &&
+             data.address is string && data.address.size() >= 5 && data.address.size() <= 200 &&
+             data.preferredDate is string && data.preferredDate.size() >= 3 && data.preferredDate.size() <= 60 &&
+             data.preferredTime is string && data.preferredTime.size() >= 3 && data.preferredTime.size() <= 60 &&
+             data.estimatedBudget is number && data.estimatedBudget >= 0 && data.estimatedBudget <= 100000 &&
+             data.status is string && isValidJobStatus(data.status) &&
+             isValidOptionalString(data, 'providerNote', 300) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection 1: Private User Profiles (strictly owner-only PII) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'phone', 'address', 'city',
+                         'photoUrl', 'role', 'latitude', 'longitude', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'phone', 'address', 'city',
+                         'photoUrl', 'role', 'latitude', 'longitude', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'phone', 'address', 'city',
+                         'photoUrl', 'role', 'latitude', 'longitude', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- Collection 2: Public Service Provider Directory (no private PII) ---
+    match /providers/{providerId} {
+      allow get: if isSignedIn() &&
+                    isValidId(providerId) &&
+                    (request.auth.uid == providerId || (resource != null && existing().available == true));
+
+      // Signed-in users can query available providers; owners can query their own listing
+      allow list: if isSignedIn() &&
+                     (resource.data.available == true || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(providerId) &&
+                       request.auth.uid == providerId &&
+                       incoming().keys().hasAll([
+                         'userId', 'businessName', 'ownerName', 'trade', 'bio',
+                         'experienceYears', 'city', 'serviceArea',
+                         'available', 'skills', 'responseTime', 'completedJobs',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'businessName', 'ownerName', 'trade', 'trades', 'bio',
+                         'hourlyRate', 'experienceYears', 'city', 'serviceArea',
+                         'latitude', 'longitude', 'available', 'skills', 'responseTime',
+                         'businessPhone', 'photoUrl', 'completedJobs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().completedJobs == 0 &&
+                       isValidProvider(incoming(), providerId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(providerId) &&
+                       isValidProvider(incoming(), providerId) &&
+                       request.auth.uid == providerId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().completedJobs >= existing().completedJobs &&
+                       incoming().completedJobs <= existing().completedJobs + 1 &&
+                       incoming().keys().hasOnly([
+                         'userId', 'businessName', 'ownerName', 'trade', 'trades', 'bio',
+                         'hourlyRate', 'experienceYears', 'city', 'serviceArea',
+                         'latitude', 'longitude', 'available', 'skills', 'responseTime',
+                         'businessPhone', 'photoUrl', 'completedJobs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'businessName', 'ownerName', 'trade', 'trades', 'bio',
+                         'hourlyRate', 'experienceYears', 'city', 'serviceArea',
+                         'latitude', 'longitude', 'available', 'skills', 'responseTime',
+                         'businessPhone', 'photoUrl', 'completedJobs', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(providerId) && request.auth.uid == providerId;
+
+      // Subcollection: Previous Jobs & Portfolio Photos
+      match /portfolio/{itemId} {
+        allow get, list: if isSignedIn() &&
+                              isValidId(providerId) &&
+                              (
+                                request.auth.uid == providerId ||
+                                (exists(/databases/$(database)/documents/providers/$(providerId)) &&
+                                 get(/databases/$(database)/documents/providers/$(providerId)).data.available == true)
+                              );
+
+        allow create: if isSignedIn() &&
+                         isValidId(providerId) &&
+                         isValidId(itemId) &&
+                         request.auth.uid == providerId &&
+                         incoming().keys().hasAll(['providerId', 'title', 'trade', 'photoData', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'providerId', 'title', 'trade', 'description',
+                           'completedDate', 'duration', 'location', 'photoData',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPortfolioItem(incoming(), providerId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(providerId) &&
+                         isValidId(itemId) &&
+                         request.auth.uid == providerId &&
+                         isValidPortfolioItem(incoming(), providerId) &&
+                         incoming().providerId == existing().providerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().keys().hasOnly([
+                           'providerId', 'title', 'trade', 'description',
+                           'completedDate', 'duration', 'location', 'photoData',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'trade', 'description',
+                           'completedDate', 'duration', 'location', 'photoData',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(providerId) && isValidId(itemId) && request.auth.uid == providerId;
+      }
+
+      // Subcollection: Service Catalog
+      match /catalog/{itemId} {
+        allow get, list: if isSignedIn() &&
+                              isValidId(providerId) &&
+                              (
+                                request.auth.uid == providerId ||
+                                (exists(/databases/$(database)/documents/providers/$(providerId)) &&
+                                 get(/databases/$(database)/documents/providers/$(providerId)).data.available == true)
+                              );
+
+        allow create: if isSignedIn() &&
+                         isValidId(providerId) &&
+                         isValidId(itemId) &&
+                         request.auth.uid == providerId &&
+                         incoming().keys().hasAll(['providerId', 'name', 'trade', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'providerId', 'name', 'trade', 'description',
+                           'estimatedDuration', 'priceNote', 'photoData',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCatalogItem(incoming(), providerId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(providerId) &&
+                         isValidId(itemId) &&
+                         request.auth.uid == providerId &&
+                         isValidCatalogItem(incoming(), providerId) &&
+                         incoming().providerId == existing().providerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().keys().hasOnly([
+                           'providerId', 'name', 'trade', 'description',
+                           'estimatedDuration', 'priceNote', 'photoData',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'trade', 'description',
+                           'estimatedDuration', 'priceNote', 'photoData',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(providerId) && isValidId(itemId) && request.auth.uid == providerId;
+      }
+    }
+
+    // --- Collection 3: Job Requests (strictly customer & provider participants) ---
+    match /jobs/{jobId} {
+      allow get: if isSignedIn() &&
+                    isValidId(jobId) &&
+                    resource != null &&
+                    (existing().customerId == request.auth.uid || existing().providerId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.customerId == request.auth.uid || resource.data.providerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(jobId) &&
+                       isValidJob(incoming()) &&
+                       incoming().customerId == request.auth.uid &&
+                       incoming().customerId != incoming().providerId &&
+                       incoming().status == 'pending' &&
+                       incoming().keys().hasAll([
+                         'customerId', 'customerName', 'providerId', 'providerName',
+                         'providerTrade', 'title', 'description', 'address',
+                         'preferredDate', 'preferredTime', 'estimatedBudget',
+                         'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'customerId', 'customerName', 'customerPhone', 'providerId',
+                         'providerName', 'providerTrade', 'title', 'description',
+                         'address', 'preferredDate', 'preferredTime', 'estimatedBudget',
+                         'status', 'providerNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       exists(/databases/$(database)/documents/providers/$(incoming().providerId));
+
+      allow update: if isSignedIn() &&
+                       isValidId(jobId) &&
+                       isValidJob(incoming()) &&
+                       !(existing().status in ['declined', 'completed', 'cancelled']) &&
+                       incoming().customerId == existing().customerId &&
+                       incoming().providerId == existing().providerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Provider accepts or declines pending request
+                         (
+                           request.auth.uid == existing().providerId &&
+                           existing().status == 'pending' &&
+                           incoming().status in ['accepted', 'declined'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'providerNote', 'updatedAt'])
+                         ) ||
+                         // Action: Provider marks accepted job completed or updates arrival note
+                         (
+                           request.auth.uid == existing().providerId &&
+                           existing().status == 'accepted' &&
+                           incoming().status in ['accepted', 'completed'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'providerNote', 'updatedAt'])
+                         ) ||
+                         // Action: Customer cancels pending/accepted job
+                         (
+                           request.auth.uid == existing().customerId &&
+                           existing().status in ['pending', 'accepted'] &&
+                           incoming().status == 'cancelled' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         ) ||
+                         // Action: Customer marks accepted job completed
+                         (
+                           request.auth.uid == existing().customerId &&
+                           existing().status == 'accepted' &&
+                           incoming().status == 'completed' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(jobId) &&
+                       existing().customerId == request.auth.uid &&
+                       existing().status in ['pending', 'cancelled', 'declined'];
+    }
+  }
+}

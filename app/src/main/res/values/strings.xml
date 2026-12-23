@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">FixMate</string>
+    <string name="welcome_headline">Trusted home pros, right around the corner.</string>
+    <string name="welcome_subtitle">Book available carpenters, plumbers, electricians, and more—or list your own trade skills and receive job requests directly.</string>
+    <string name="action_sign_in_google">Continue with Google</string>
+    <string name="welcome_privacy_note">Your phone and address are only shared with the pro you choose to hire.</string>
+    <string name="cd_welcome_hero">Organized woodworking, plumbing, and electrical tools on an oak workbench</string>
+    <string name="cd_home_banner">Warm sunlit modern living room featuring custom oak shelving</string>
+    <string name="cd_pro_toolbox">Illustration of a craftsman toolbox with saw, wrench, and tester</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_jobs">Jobs</string>
+    <string name="nav_profile">Profile</string>
+    <string name="discover_search_hint">Search carpenter, plumber, skill, city…</string>
+    <string name="empty_providers_title">No available pros match yet</string>
+    <string name="empty_providers_subtitle">Try another trade filter, or publish your own service provider profile so nearby homeowners can find you.</string>
+    <string name="action_become_provider">Create Service Profile</string>
+    <string name="action_sign_out">Sign Out</string>
+</resources>
